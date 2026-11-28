@@ -32,7 +32,7 @@ def defaults():
     return {
         "lang": default_lang(), "theme": "dark",
         "mode": "host", "key": _alnum(8), "port": SHARE_PORT, "host": "", "side": "right",
-        "clip_text": True, "clip_files": True,
+        "clip_text": True, "clip_files": True, "speed": 1.0,
         "share_running": False,
         "device_id": "".join(secrets.choice("0123456789") for _ in range(9)),
         "device_name": socket.gethostname(),

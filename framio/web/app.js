@@ -103,10 +103,11 @@ function render(first) {
   paintSeg($("#segMode"), S.mode);
   paintSeg($("#segSide"), S.side);
   const host = S.mode === "host";
-  $("#fIps").hidden = !host; $("#fHost").hidden = host; $("#fSide").hidden = host;
+  $("#fIps").hidden = !host; $("#fHost").hidden = host; $("#fSide").hidden = host; $("#fSpeed").hidden = !host;
   $("#btnCopyKey").hidden = !host; $("#btnNewKey").hidden = !host;
   $("#ips").innerHTML = S.ips.length ? S.ips.map((i) => `<span class="chip">${esc(i)}</span>`).join("") : '<span class="empty-note">-</span>';
   setVal("#keyInput", S.key); setVal("#hostInput", S.host);
+  setVal("#speedInput", String(S.speed)); $("#speedVal").textContent = Number(S.speed).toFixed(2) + "x";
   setToggle("#tgClipText", S.clip_text); setToggle("#tgClipFiles", S.clip_files);
   const btn = $("#btnShare");
   btn.classList.toggle("stop", S.running); btn.classList.toggle("primary", !S.running);
@@ -357,6 +358,7 @@ function wire() {
   bindSeg("#segSide", (v) => api("set_config", { side: v }));
   $("#keyInput").addEventListener("input", (e) => patchSoon({ key: e.target.value }));
   $("#hostInput").addEventListener("input", (e) => patchSoon({ host: e.target.value }));
+  $("#speedInput").addEventListener("input", (e) => { $("#speedVal").textContent = Number(e.target.value).toFixed(2) + "x"; patchSoon({ speed: parseFloat(e.target.value) }); });
   $("#btnCopyKey").addEventListener("click", () => copyText($("#keyInput").value));
   $("#btnNewKey").addEventListener("click", () => api("new_key"));
   bindToggle("#tgClipText", (v) => api("set_config", { clip_text: v }));

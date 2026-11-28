@@ -310,3 +310,6 @@ h4 { font-size: 13px; font-weight: 650; color: var(--muted); margin: 22px 0 10px
 #dropOv.over .orb { transform: scale(1.18); }
 #dropOv.sending .arrow { opacity: 0; } #dropOv.sending .spin { opacity: 1; }
 #dropOv.done .arrow, #dropOv.done .spin { opacity: 0; } #dropOv.done .check { opacity: 1; transform: none; transition: all .5s var(--spring); }
+
+#speedInput { width: 100%; accent-color: var(--accent); }
+.hint-s { display: block; margin-top: 6px; color: var(--muted); font-size: 12px; }

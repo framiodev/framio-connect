@@ -121,7 +121,7 @@ class Controller:
         return {
             "version": __version__, "lang": c["lang"], "theme": c["theme"],
             "mode": c["mode"], "side": c["side"], "key": c["key"], "host": c["host"],
-            "clip_text": c["clip_text"], "clip_files": c["clip_files"],
+            "clip_text": c["clip_text"], "clip_files": c["clip_files"], "speed": c["speed"],
             "running": bool(self.server or self.client), "status": self.status(),
             "active": self.active_name, "clients": self.clients, "ips": local_ips(),
             "device": {"id": c["device_id"], "name": c["device_name"]},
@@ -188,7 +188,7 @@ class Controller:
         try:
             port = int(c["port"])
             if c["mode"] == "host":
-                s = Server(c["key"], port, self.logcb, self.ev, c["clip_text"], c["clip_files"])
+                s = Server(c["key"], port, self.logcb, self.ev, c["clip_text"], c["clip_files"], float(c["speed"]))
                 s.start()
                 self.server = s
             else:
@@ -254,6 +254,10 @@ class Controller:
                         self.server.key = c[k]
                 elif k == "host" and isinstance(v, str) and (v == "" or _HOST_RE.match(v.strip())):
                     c[k] = v.strip()
+                elif k == "speed" and isinstance(v, (int, float)) and not isinstance(v, bool):
+                    c[k] = max(0.25, min(4.0, float(v)))
+                    if self.server:
+                        self.server.speed = c[k]
                 elif k in ("clip_text", "clip_files", "remote_approval", "auto_update") and isinstance(v, bool):
                     c[k] = v
                     for o in (self.server, self.client):

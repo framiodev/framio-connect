@@ -145,8 +145,10 @@ class ClientConn:
 
 
 class Server:
-    def __init__(self, key, port, log, events=None, clip_text=True, clip_files=True):
+    def __init__(self, key, port, log, events=None, clip_text=True, clip_files=True, speed=1.0):
         self.key, self.port, self.log = key, port, log
+        self.speed = speed         # user multiplier on top of the automatic resolution scaling
+        self.scale = 1.0           # client width / host width, set on every enter
         self.events = events or (lambda kind, **kw: None)
         self.clip_text, self.clip_files = clip_text, clip_files
         self.clients = {}
@@ -389,6 +391,9 @@ class Server:
         self._b, self._bt = self._bounds(), time.time()
         x0, y0, x1, y1 = self._b
         self.cx, self.cy = sysmetric(0) // 2, sysmetric(1) // 2
+        # Same physical hand movement = same fraction of the screen, whatever the resolutions are
+        # (e.g. 1920 px host -> 2880 px client would otherwise feel 1.5x too slow).
+        self.scale = conn.w / max(1, sysmetric(0))
         self.vx = 0 if conn.side == "right" else conn.w - 1
         frac = (y - y0) / max(1, y1 - y0)
         self.vy = min(conn.h - 1, max(0, int(frac * conn.h)))
@@ -464,8 +469,9 @@ class Server:
             dx, dy = ms.pt.x - self.cx, ms.pt.y - self.cy
             if dx == 0 and dy == 0:
                 return
-            self.vx += dx
-            self.vy = min(c.h - 1, max(0, self.vy + dy))
+            k = self.scale * self.speed               # float accumulation: no sub-pixel loss when scaling
+            self.vx += dx * k
+            self.vy = min(c.h - 1, max(0, self.vy + dy * k))
             if (c.side == "right" and self.vx < 0) or (c.side == "left" and self.vx > c.w - 1):
                 if 0 not in self.btns:            # while dragging, stay on this PC so the drop panel can catch it
                     self._leave()
