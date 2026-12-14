@@ -101,17 +101,50 @@ def power_status():
     return {"ac": None, "battery": None}
 
 
+class _KEYBDINPUT(ctypes.Structure):
+    _fields_ = [
+        ("wVk", ctypes.c_ushort),
+        ("wScan", ctypes.c_ushort),
+        ("dwFlags", ctypes.c_ulong),
+        ("time", ctypes.c_ulong),
+        ("dwExtraInfo", ctypes.c_size_t),
+    ]
+
+
+class _MOUSEINPUT(ctypes.Structure):
+    _fields_ = [
+        ("dx", ctypes.c_long),
+        ("dy", ctypes.c_long),
+        ("mouseData", ctypes.c_ulong),
+        ("dwFlags", ctypes.c_ulong),
+        ("time", ctypes.c_ulong),
+        ("dwExtraInfo", ctypes.c_size_t),
+    ]
+
+
+class _INPUT_UNION(ctypes.Union):
+    _fields_ = [("mi", _MOUSEINPUT), ("ki", _KEYBDINPUT)]
+
+
+class _INPUT(ctypes.Structure):
+    _fields_ = [("type", ctypes.c_ulong), ("u", _INPUT_UNION)]
+
+
 def wake_display():
-    """Wake the display from Remote Standby / Modern Standby and keep it active."""
+    """Wake the display from Remote Standby / Modern Standby using real SendInput events."""
     try:
         k32 = ctypes.windll.kernel32
         u32 = ctypes.windll.user32
         k32.SetThreadExecutionState(ES_CONTINUOUS | ES_SYSTEM_REQUIRED | ES_DISPLAY_REQUIRED)
-        # Turn monitor on (WM_SYSCOMMAND = 0x0112, SC_MONITORPOWER = 0xF170, -1 = on)
-        u32.PostMessageW(0xFFFF, 0x0112, 0xF170, -1)
-        # Nudge input subsystem so the display turns on reliably
-        u32.mouse_event(0x0001, 1, 0, 0, 0)
-        u32.mouse_event(0x0001, -1, 0, 0, 0)
+        # Real SendInput keyboard tap (VK_F15 = 0x7E, harmless) + mouse move reliably wakes Windows 10/11 display
+        inputs = (_INPUT * 3)()
+        inputs[0].type = 1  # INPUT_KEYBOARD
+        inputs[0].u.ki = _KEYBDINPUT(0x7E, 0, 0, 0, 0)
+        inputs[1].type = 1  # INPUT_KEYBOARD keyup
+        inputs[1].u.ki = _KEYBDINPUT(0x7E, 0, 2, 0, 0)
+        inputs[2].type = 0  # INPUT_MOUSE move
+        inputs[2].u.mi = _MOUSEINPUT(1, 0, 0, 0x0001, 0, 0)
+        u32.SendInput(3, ctypes.byref(inputs), ctypes.sizeof(_INPUT))
     except Exception:
         pass
 
