@@ -3,7 +3,9 @@ import 'dart:convert';
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'services/framio_api.dart';
+import 'services/update_service.dart';
 import 'services/wol_service.dart';
 
 void main() => runApp(const FramioMobileApp());
@@ -45,11 +47,36 @@ class HomePage extends StatefulWidget {
 
 class _HomePageState extends State<HomePage> {
   List<PcProfile> _pcs = [];
+  UpdateInfo? _update;
 
   @override
   void initState() {
     super.initState();
     _load();
+    _checkUpdate(silent: true);
+  }
+
+  Future<void> _checkUpdate({bool silent = false}) async {
+    try {
+      final info = await UpdateService.check();
+      if (!mounted) return;
+      setState(() => _update = info);
+      if (!silent) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(info != null ? 'Yeni sürüm mevcut: ${info.version}' : 'Uygulama güncel (v${UpdateService.currentVersion})'),
+        ));
+      }
+    } catch (_) {
+      if (!silent && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Güncelleme kontrol edilemedi')));
+      }
+    }
+  }
+
+  Future<void> _openUpdate() async {
+    if (_update == null) return;
+    final uri = Uri.parse(_update!.downloadUrl);
+    await launchUrl(uri, mode: LaunchMode.externalApplication);
   }
 
   Future<void> _load() async {
@@ -154,44 +181,71 @@ class _HomePageState extends State<HomePage> {
         title: const Text('Framio Connect'),
         backgroundColor: Colors.transparent,
         elevation: 0,
+        actions: [
+          IconButton(
+            tooltip: 'Güncellemeleri denetle',
+            icon: Icon(_update != null ? Icons.system_update : Icons.update),
+            color: _update != null ? const Color(0xFF2BE6D2) : null,
+            onPressed: () => _update != null ? _openUpdate() : _checkUpdate(silent: false),
+          ),
+        ],
       ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => _addOrEdit(),
         icon: const Icon(Icons.add),
         label: const Text('PC Ekle'),
       ),
-      body: _pcs.isEmpty
-          ? const Center(
-              child: Text(
-                'Henüz kayıtlı bilgisayar yok.\n"PC Ekle" butonuna basarak başlayın.',
-                textAlign: TextAlign.center,
-                style: TextStyle(color: Color(0xFF8B96B3)),
+      body: Column(
+        children: [
+          if (_update != null)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 4, 12, 0),
+              child: Card(
+                color: const Color(0xFF1A2942),
+                child: ListTile(
+                  leading: const Icon(Icons.download, color: Color(0xFF2BE6D2)),
+                  title: Text('Yeni sürüm ${_update!.version} hazır'),
+                  subtitle: const Text('GitHub Releases üzerinden indirmek için dokunun', style: TextStyle(fontSize: 12)),
+                  trailing: FilledButton(onPressed: _openUpdate, child: const Text('İndir')),
+                ),
               ),
-            )
-          : ListView.builder(
-              padding: const EdgeInsets.all(12),
-              itemCount: _pcs.length,
-              itemBuilder: (_, i) {
-                final pc = _pcs[i];
-                return Card(
-                  margin: const EdgeInsets.only(bottom: 10),
-                  child: ListTile(
-                    leading: CircleAvatar(
-                      backgroundColor: const Color(0xFF3B7BFF).withValues(alpha: 0.2),
-                      child: Icon(pc.mode == 'relay' ? Icons.public : Icons.wifi, color: const Color(0xFF2BE6D2)),
-                    ),
-                    title: Text(pc.name, style: const TextStyle(fontWeight: FontWeight.w600)),
-                    subtitle: Text(pc.mode == 'relay' ? 'İnternet · ID: ${pc.deviceId}' : pc.host,
-                        style: const TextStyle(fontSize: 12, color: Color(0xFF8B96B3))),
-                    trailing: IconButton(
-                      icon: const Icon(Icons.edit_outlined),
-                      onPressed: () => _addOrEdit(pc),
-                    ),
-                    onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => PcControlPage(pc: pc))),
-                  ),
-                );
-              },
             ),
+          Expanded(
+            child: _pcs.isEmpty
+                ? const Center(
+                    child: Text(
+                      'Henüz kayıtlı bilgisayar yok.\n"PC Ekle" butonuna basarak başlayın.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(color: Color(0xFF8B96B3)),
+                    ),
+                  )
+                : ListView.builder(
+                    padding: const EdgeInsets.all(12),
+                    itemCount: _pcs.length,
+                    itemBuilder: (_, i) {
+                      final pc = _pcs[i];
+                      return Card(
+                        margin: const EdgeInsets.only(bottom: 10),
+                        child: ListTile(
+                          leading: CircleAvatar(
+                            backgroundColor: const Color(0xFF3B7BFF).withValues(alpha: 0.2),
+                            child: Icon(pc.mode == 'relay' ? Icons.public : Icons.wifi, color: const Color(0xFF2BE6D2)),
+                          ),
+                          title: Text(pc.name, style: const TextStyle(fontWeight: FontWeight.w600)),
+                          subtitle: Text(pc.mode == 'relay' ? 'İnternet · ID: ${pc.deviceId}' : pc.host,
+                              style: const TextStyle(fontSize: 12, color: Color(0xFF8B96B3))),
+                          trailing: IconButton(
+                            icon: const Icon(Icons.edit_outlined),
+                            onPressed: () => _addOrEdit(pc),
+                          ),
+                          onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => PcControlPage(pc: pc))),
+                        ),
+                      );
+                    },
+                  ),
+          ),
+        ],
+      ),
     );
   }
 }
