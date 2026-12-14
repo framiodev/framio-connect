@@ -39,7 +39,7 @@ def defaults():
         "remote_enabled": False, "remote_password": _alnum(8), "remote_approval": True,
         "remote_port": REMOTE_PORT,
         "mobile_enabled": False, "mobile_password": _alnum(8), "mobile_port": MOBILE_PORT,
-        "relay_enabled": False, "relay_url": "",
+        "relay_enabled": False, "relay_url": "https://framio-connect-relay.framioconnect.workers.dev",
         "wol_devices": [],
         "auto_update": True,
     }

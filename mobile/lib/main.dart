@@ -68,7 +68,9 @@ class _HomePageState extends State<HomePage> {
 
   void _addOrEdit([PcProfile? existing]) {
     final nameCtrl = TextEditingController(text: existing?.name ?? 'Ev PC');
-    final hostCtrl = TextEditingController(text: existing?.host ?? 'https://');
+    final hostCtrl = TextEditingController(
+      text: existing?.host ?? 'https://framio-connect-relay.framioconnect.workers.dev',
+    );
     final idCtrl = TextEditingController(text: existing?.deviceId ?? '');
     final pwCtrl = TextEditingController(text: existing?.password ?? '');
     final macCtrl = TextEditingController(text: existing?.mac ?? '');
