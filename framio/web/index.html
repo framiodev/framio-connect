@@ -167,6 +167,34 @@
           <div class="devs" id="nearby"></div>
         </div>
       </div>
+      <div class="card" style="margin-top:16px">
+        <h3 data-i="mobile_title"></h3>
+        <div class="sw"><div><b data-i="mobile_allow"></b><small data-i="mobile_allow_d"></small></div><button class="tg" id="tgMobile" role="switch"><i></i></button></div>
+        <div class="grid g2" style="margin-top:10px">
+          <div>
+            <div class="field"><label data-i="mobile_pw"></label>
+              <div class="inp-row">
+                <input id="mobilePw" class="inp mono" type="password" readonly>
+                <button class="btn ghost icon" id="btnMPwEye"><svg class="ic"><use href="#i-eye"/></svg></button>
+                <button class="btn ghost icon" id="btnMPwCopy" data-it="copy"><svg class="ic"><use href="#i-copy"/></svg></button>
+                <button class="btn ghost icon" id="btnMPwNew" data-it="regen"><svg class="ic"><use href="#i-refresh"/></svg></button>
+              </div>
+            </div>
+            <div class="field"><label data-i="mobile_urls"></label><div class="chips" id="mobileUrls"></div></div>
+            <div class="field"><label data-i="my_macs"></label><div class="chips" id="myMacs"></div></div>
+          </div>
+          <div>
+            <div class="field"><label data-i="wol_title"></label>
+              <div class="inp-row">
+                <input id="wolNameInput" class="inp" placeholder="PC" maxlength="32" style="max-width:120px">
+                <input id="wolMacInput" class="inp mono" placeholder="AA:BB:CC:DD:EE:FF" maxlength="20">
+                <button class="btn ghost" id="btnWolAdd" data-i="wol_add"></button>
+              </div>
+            </div>
+            <div id="wolDevs"></div>
+          </div>
+        </div>
+      </div>
     </section>
 
     <!-- ============ SETTINGS ============ -->

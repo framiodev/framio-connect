@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="theme-color" content="#0b1020">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="manifest" href="/manifest.json">
+<title>Framio Connect Mobile</title>
+<link rel="stylesheet" href="/static/mobile.css">
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div class="brand">
+      <div class="dot"></div>
+      <div>
+        <b id="pcName">Framio Connect</b>
+        <small id="pcMeta">Mobile Remote &amp; Power</small>
+      </div>
+    </div>
+    <button id="btnLogout" class="btn ghost sm" hidden>Çıkış</button>
+  </header>
+
+  <!-- LOGIN -->
+  <section id="viewLogin" class="card">
+    <h2>Bağlan</h2>
+    <p class="sub">PC uygulamasındaki Mobil Erişim şifresini girin.</p>
+    <input id="pwInput" type="password" class="inp" placeholder="Şifre" autocomplete="current-password">
+    <button id="btnLogin" class="btn pri full">Giriş Yap</button>
+    <div id="loginErr" class="err" hidden></div>
+  </section>
+
+  <!-- DASHBOARD -->
+  <main id="viewApp" hidden>
+    <div class="tabs">
+      <button class="tab on" data-t="power">Güç &amp; WoL</button>
+      <button class="tab" data-t="screen">Uzak Masaüstü</button>
+    </div>
+
+    <!-- POWER & WOL TAB -->
+    <section id="tab-power" class="pane on">
+      <div class="card">
+        <div class="row-between">
+          <h3>Bu Bilgisayar</h3>
+          <span id="battBadge" class="badge">--</span>
+        </div>
+        <div class="power-grid">
+          <button class="pbtn wake" data-act="wake"><b>Uyandır</b><small>Ekranı &amp; sistemi aç</small></button>
+          <button class="pbtn sleep" data-act="sleep"><b>Uyut</b><small>Uyku moduna al</small></button>
+          <button class="pbtn lock" data-act="lock"><b>Kilitle</b><small>Oturumu kilitle</small></button>
+          <button class="pbtn danger" data-act="shutdown"><b>Kapat</b><small>Bilgisayarı kapat</small></button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>Ağdaki Diğer PC'yi Uyandır (WoL Bridge)</h3>
+        <p class="sub">Bu PC üzerinden yerel ağdaki başka bir cihaza Magic Packet gönder.</p>
+        <div id="wolList" class="wol-list"></div>
+        <div class="wol-row">
+          <input id="wolMac" class="inp mono" placeholder="AA:BB:CC:DD:EE:FF" maxlength="20">
+          <button id="btnWolSend" class="btn pri">Gönder</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- REMOTE DESKTOP TAB -->
+    <section id="tab-screen" class="pane">
+      <div class="screen-bar">
+        <button id="btnStreamToggle" class="btn pri sm">Ekranı Başlat</button>
+        <button id="btnRightClick" class="btn ghost sm">Sağ Tık</button>
+        <button id="btnKeyWin" class="btn ghost sm">Win</button>
+        <button id="btnKeyEsc" class="btn ghost sm">Esc</button>
+      </div>
+      <div class="screen-box" id="screenBox">
+        <img id="screenImg" alt="Remote Screen" hidden>
+        <div id="screenHint" class="screen-hint">Ekranı görmek için "Ekranı Başlat"a dokunun</div>
+      </div>
+      <div class="kbd-row">
+        <input id="kbdInput" class="inp" placeholder="Yazı yazıp Gönder'e basın..." autocomplete="off">
+        <button id="btnSendText" class="btn pri sm">Gönder</button>
+      </div>
+    </section>
+  </main>
+</div>
+<div id="toast" class="toast" hidden></div>
+<script src="/static/mobile.js"></script>
+</body>
+</html>

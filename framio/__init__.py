@@ -7,3 +7,4 @@ GITHUB_REPO = "framiodev/framio-connect"   # patched to the real "<user>/<repo>"
 SHARE_PORT = 24800
 REMOTE_PORT = 24802
 DISCOVERY_PORT = 24803
+MOBILE_PORT = 24805

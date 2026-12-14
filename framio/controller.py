@@ -11,9 +11,10 @@ import tempfile
 import threading
 import time
 
-from . import DISCOVERY_PORT, GITHUB_REPO, __version__, config, i18n, transfer, updater
+from . import DISCOVERY_PORT, GITHUB_REPO, __version__, config, i18n, power, transfer, updater
 from .discovery import Discovery
 from .dragwatch import DragWatcher
+from .mobile import MobileServer
 from .net import local_ips
 from .remote import RemoteHost, RemoteViewer
 from .share import Client, Server
@@ -28,7 +29,7 @@ class Controller:
         i18n.set_lang(self.cfg["lang"])
         self.subs = []
         self.lock = threading.RLock()
-        self.server = self.client = self.rhost = None
+        self.server = self.client = self.rhost = self.mserver = None
         self.clients, self.sessions, self.logs, self.received = [], [], [], []
         self.active_name, self.cstate = None, "disconnected"
         self.viewers = {}
@@ -48,6 +49,8 @@ class Controller:
             self.api_share_toggle(force_start=True)
         if self.cfg["remote_enabled"]:
             self._start_remote()
+        if self.cfg.get("mobile_enabled"):
+            self._start_mobile()
         self.dw = DragWatcher(self._drag_candidates, self._overlay_show, self._overlay_hide)
         self.dw.start()
         threading.Thread(target=self._tick, daemon=True).start()
@@ -127,6 +130,9 @@ class Controller:
             "device": {"id": c["device_id"], "name": c["device_name"]},
             "remote": {"enabled": bool(self.rhost), "password": c["remote_password"],
                        "approval": c["remote_approval"], "sessions": self.sessions},
+            "mobile": {"enabled": bool(self.mserver), "port": int(c.get("mobile_port", 24805)),
+                       "password": c.get("mobile_password", c["remote_password"]),
+                       "macs": power.local_macs(), "wol_devices": c.get("wol_devices", [])},
             "peers": self.peers(), "received": self.received,
             "transfers": list(self.transfers.values())[-6:],
             "update": self.update, "auto_update": c["auto_update"],
@@ -326,6 +332,63 @@ class Controller:
         if self.rhost:
             self.rhost.disconnect(sid)
         return True
+
+    # ------------------------------------------------------------ mobile PWA & WoL
+    def _start_mobile(self):
+        if self.mserver:
+            return
+        try:
+            m = MobileServer(self, int(self.cfg.get("mobile_port", 24805)))
+            m.start()
+            self.mserver = m
+        except OSError as e:
+            self.toast("err_start", "danger", msg=str(e))
+
+    def api_mobile_toggle(self, on):
+        with self.lock:
+            self.cfg["mobile_enabled"] = bool(on)
+            config.save(self.cfg)
+            if on:
+                self._start_mobile()
+            elif self.mserver:
+                self.mserver.stop()
+                self.mserver = None
+            self.changed()
+        return True
+
+    def api_new_mobile_pw(self):
+        pw = "".join(secrets.choice("ABCDEFGHJKLMNPQRSTUVWXYZ23456789") for _ in range(8))
+        self.cfg["mobile_password"] = pw
+        config.save(self.cfg)
+        self.changed()
+        return True
+
+    def api_wol_add(self, name, mac):
+        try:
+            norm = power.normalize_mac(mac)
+        except ValueError as e:
+            return {"error": str(e)}
+        devs = list(self.cfg.get("wol_devices", []))
+        devs = [d for d in devs if d.get("mac") != norm]
+        devs.append({"name": (name or "PC").strip()[:32], "mac": norm})
+        self.cfg["wol_devices"] = devs
+        config.save(self.cfg)
+        self.changed()
+        return True
+
+    def api_wol_remove(self, mac):
+        self.cfg["wol_devices"] = [d for d in self.cfg.get("wol_devices", []) if d.get("mac") != mac]
+        config.save(self.cfg)
+        self.changed()
+        return True
+
+    def api_wol_send(self, mac):
+        try:
+            norm = power.send_wol(mac)
+            self.logcb("wol_sent", mac=norm)
+            return {"ok": True, "mac": norm}
+        except Exception as e:
+            return {"error": str(e)}
 
     def api_connect(self, partner, pw):
         partner, pw = (partner or "").strip(), (pw or "").strip()
@@ -533,7 +596,7 @@ class Controller:
             config.save(self.cfg)
         except Exception:
             pass
-        for o in (self.server, self.client, self.rhost, self.disc):
+        for o in (self.server, self.client, self.rhost, self.mserver, self.disc):
             try:
                 o and o.stop()
             except Exception:

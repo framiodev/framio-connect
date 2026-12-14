@@ -1,0 +1,9 @@
+{
+  "name": "Framio Connect Mobile",
+  "short_name": "Framio",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0b1020",
+  "theme_color": "#0b1020",
+  "orientation": "any"
+}

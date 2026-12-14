@@ -8,7 +8,7 @@ import socket
 import subprocess
 import sys
 
-from . import APP_ID, APP_NAME, REMOTE_PORT, SHARE_PORT
+from . import APP_ID, APP_NAME, MOBILE_PORT, REMOTE_PORT, SHARE_PORT
 
 APPDATA = os.path.join(os.environ.get("APPDATA", os.path.expanduser("~")), APP_ID)
 RUN_KEY = r"Software\Microsoft\Windows\CurrentVersion\Run"
@@ -38,6 +38,8 @@ def defaults():
         "device_name": socket.gethostname(),
         "remote_enabled": False, "remote_password": _alnum(8), "remote_approval": True,
         "remote_port": REMOTE_PORT,
+        "mobile_enabled": False, "mobile_password": _alnum(8), "mobile_port": MOBILE_PORT,
+        "wol_devices": [],
         "auto_update": True,
     }
 
@@ -114,13 +116,14 @@ def install_here():
     return dst
 
 
-def firewall_command(share_port, remote_port, discovery_port):
+def firewall_command(share_port, remote_port, discovery_port, mobile_port=MOBILE_PORT):
     """netsh command line (to be run elevated) that opens the ports Framio needs."""
     exe = exe_path() or "python.exe"
     rules = []
     for name, proto, port in (("Share", "TCP", share_port), ("Share UDP", "UDP", share_port),
                               ("Remote", "TCP", remote_port),
-                              ("Discovery", "UDP", discovery_port)):
+                              ("Discovery", "UDP", discovery_port),
+                              ("Mobile", "TCP", mobile_port)):
         rn = f"{APP_NAME} {name}"
         rules.append(f'netsh advfirewall firewall delete rule name="{rn}" >nul & '
                      f'netsh advfirewall firewall add rule name="{rn}" dir=in action=allow '

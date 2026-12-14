@@ -123,7 +123,7 @@ function render(first) {
   $("#myId").textContent = fmtId(S.device.id);
   setVal("#remotePw", S.remote.password);
   setToggle("#tgAllow", S.remote.enabled); setToggle("#tgApproval", S.remote.approval);
-  renderSessions(); renderNearby();
+  renderSessions(); renderNearby(); renderMobile();
   // ---- settings
   paintSeg($("#segLang"), S.lang); paintSeg($("#segTheme"), S.theme);
   setToggle("#tgAutostart", S.autostart); setToggle("#tgAutoUpd", S.auto_update);
@@ -213,6 +213,23 @@ function renderNearby() {
   el._sig = sig;
   el.innerHTML = ps.length ? ps.map((p) => `<button class="dev" data-id="${esc(p.id)}">${svg("monitor")}<span><b>${esc(p.name)}</b><small>${esc(fmtId(p.id))} · ${esc(p.ip)}</small></span></button>`).join("") : `<div class="empty-note">${esc(t("no_nearby"))}</div>`;
   $$("#nearby .dev").forEach((b) => b.addEventListener("click", () => { $("#partnerInput").value = fmtId(b.dataset.id); $("#partnerPw").focus(); }));
+}
+function renderMobile() {
+  const m = S.mobile || {};
+  setToggle("#tgMobile", !!m.enabled);
+  setVal("#mobilePw", m.password || "");
+  const urls = S.ips.map((ip) => `http://${ip}:${m.port || 24805}`);
+  $("#mobileUrls").innerHTML = urls.length ? urls.map((u) => `<button class="chip" data-u="${esc(u)}">${esc(u)}</button>`).join("") : '<span class="empty-note">-</span>';
+  $$("#mobileUrls .chip").forEach((b) => b.addEventListener("click", () => copyText(b.dataset.u)));
+  $("#myMacs").innerHTML = (m.macs || []).length ? m.macs.map((x) => `<button class="chip" data-m="${esc(x)}">${esc(x)}</button>`).join("") : '<span class="empty-note">-</span>';
+  $$("#myMacs .chip").forEach((b) => b.addEventListener("click", () => copyText(b.dataset.m)));
+  const devs = m.wol_devices || [];
+  $("#wolDevs").innerHTML = devs.length ? devs.map((d) => `<div class="sess"><span><b>${esc(d.name)}</b> <small style="color:var(--muted);font-family:var(--mono)">${esc(d.mac)}</small></span><span><button class="btn ghost sm" data-wake="${esc(d.mac)}">${esc(t("wol_wake"))}</button> <button class="btn danger sm" data-del="${esc(d.mac)}">&times;</button></span></div>`).join("") : `<div class="empty-note">${esc(t("wol_empty"))}</div>`;
+  $$("#wolDevs [data-wake]").forEach((b) => b.addEventListener("click", async () => {
+    const r = await api("wol_send", b.dataset.wake);
+    toast(r && r.ok ? t("wol_sent_ok", { mac: r.mac }) : (r && r.error) || "Error", r && r.ok ? "ok" : "danger");
+  }));
+  $$("#wolDevs [data-del]").forEach((b) => b.addEventListener("click", () => api("wol_remove", b.dataset.del)));
 }
 
 /* ---- settings / updates */
@@ -400,6 +417,19 @@ function wire() {
   $("#btnPwNew").addEventListener("click", () => api("new_remote_pw"));
   bindToggle("#tgAllow", (v) => api("remote_allow", v));
   bindToggle("#tgApproval", (v) => api("set_config", { remote_approval: v }));
+  bindToggle("#tgMobile", (v) => api("mobile_toggle", v));
+  $("#btnMPwEye").addEventListener("click", () => {
+    const i = $("#mobilePw"), show = i.type === "password";
+    i.type = show ? "text" : "password";
+    $("#btnMPwEye").innerHTML = svg(show ? "eyeoff" : "eye");
+  });
+  $("#btnMPwCopy").addEventListener("click", () => copyText((S.mobile || {}).password || ""));
+  $("#btnMPwNew").addEventListener("click", () => api("new_mobile_pw"));
+  $("#btnWolAdd").addEventListener("click", async () => {
+    const r = await api("wol_add", $("#wolNameInput").value, $("#wolMacInput").value);
+    if (r && r.error) toast(r.error, "danger");
+    else { $("#wolNameInput").value = ""; $("#wolMacInput").value = ""; }
+  });
   const connect = async () => {
     const b = $("#btnConnect");
     if (b.classList.contains("busy")) return;
