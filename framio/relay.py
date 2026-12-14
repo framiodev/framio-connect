@@ -69,7 +69,11 @@ class RelayClient:
                 req = urllib.request.Request(
                     f"{base}/pc/poll",
                     data=payload,
-                    headers={"Content-Type": "application/json", "X-Framio-Key": key},
+                    headers={
+                        "Content-Type": "application/json",
+                        "X-Framio-Key": key,
+                        "User-Agent": "FramioConnect/2.4",
+                    },
                     method="POST",
                 )
                 with urllib.request.urlopen(req, timeout=8) as resp:
@@ -148,7 +152,11 @@ class RelayClient:
             req = urllib.request.Request(
                 f"{base}/pc/frame",
                 data=buf.getvalue(),
-                headers={"Content-Type": "image/jpeg", "X-Framio-Key": key},
+                headers={
+                    "Content-Type": "image/jpeg",
+                    "X-Framio-Key": key,
+                    "User-Agent": "FramioConnect/2.4",
+                },
                 method="POST",
             )
             with urllib.request.urlopen(req, timeout=5):

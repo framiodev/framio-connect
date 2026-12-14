@@ -52,6 +52,8 @@ def load():
             cfg.update(json.load(f))
     except Exception:
         pass
+    if not (cfg.get("relay_url") or "").strip():
+        cfg["relay_url"] = defaults()["relay_url"]
     return cfg
 
 
