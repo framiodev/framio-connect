@@ -1,0 +1,33 @@
+name: Build Mobile APK (Flutter)
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'mobile/**'
+      - '.github/workflows/mobile-apk.yml'
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.27.4'
+          channel: 'stable'
+      - name: Initialize Android project & build APK
+        working-directory: mobile
+        run: |
+          flutter create . --platforms=android --org dev.framio --project-name framio_connect_mobile
+          flutter pub get
+          flutter build apk --release
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: FramioConnect-Android-APK
+          path: mobile/build/app/outputs/flutter-apk/app-release.apk
