@@ -130,11 +130,47 @@ class _INPUT(ctypes.Structure):
     _fields_ = [("type", ctypes.c_ulong), ("u", _INPUT_UNION)]
 
 
+# PowerCreateRequest / PowerSetRequest (required on Windows 10/11 Modern Standby S0)
+POWER_REQUEST_DISPLAY_REQUIRED = 0
+POWER_REQUEST_SYSTEM_REQUIRED = 1
+POWER_REQUEST_EXECUTION_REQUIRED = 3
+
+
+class _REASON_CONTEXT(ctypes.Structure):
+    _fields_ = [
+        ("Version", ctypes.c_ulong),
+        ("Flags", ctypes.c_ulong),
+        ("SimpleReasonString", ctypes.c_wchar_p),
+    ]
+
+
+_power_req_handle = None
+
+
+def _get_power_req():
+    global _power_req_handle
+    if _power_req_handle is None:
+        try:
+            ctx = _REASON_CONTEXT(0, 0x00000001, "Framio Connect Remote Standby")
+            k32 = ctypes.windll.kernel32
+            k32.PowerCreateRequest.restype = ctypes.c_void_p
+            h = k32.PowerCreateRequest(ctypes.byref(ctx))
+            if h and h != ctypes.c_void_p(-1).value:
+                _power_req_handle = h
+        except Exception:
+            pass
+    return _power_req_handle
+
+
 def wake_display():
-    """Wake the display from Remote Standby / Modern Standby using real SendInput events."""
+    """Wake the display from Remote Standby / Modern Standby using PowerSetRequest + SendInput."""
     try:
         k32 = ctypes.windll.kernel32
         u32 = ctypes.windll.user32
+        h = _get_power_req()
+        if h:
+            k32.PowerSetRequest(ctypes.c_void_p(h), POWER_REQUEST_DISPLAY_REQUIRED)
+            k32.PowerSetRequest(ctypes.c_void_p(h), POWER_REQUEST_SYSTEM_REQUIRED)
         k32.SetThreadExecutionState(ES_CONTINUOUS | ES_SYSTEM_REQUIRED | ES_DISPLAY_REQUIRED)
         # Real SendInput keyboard tap (VK_F15 = 0x7E, harmless) + mouse move reliably wakes Windows 10/11 display
         inputs = (_INPUT * 3)()
@@ -150,12 +186,17 @@ def wake_display():
 
 
 def remote_standby(delay=0.5):
-    """Turn off the display while keeping the PC online for instant remote wake."""
+    """Turn off the display while preventing Modern Standby from suspending Framio Connect."""
     def _do():
         time.sleep(delay)
         try:
-            # Keep system awake (no sleep suspend) while turning monitor off
-            ctypes.windll.kernel32.SetThreadExecutionState(ES_CONTINUOUS | ES_SYSTEM_REQUIRED)
+            k32 = ctypes.windll.kernel32
+            h = _get_power_req()
+            if h:
+                k32.PowerClearRequest(ctypes.c_void_p(h), POWER_REQUEST_DISPLAY_REQUIRED)
+                k32.PowerSetRequest(ctypes.c_void_p(h), POWER_REQUEST_SYSTEM_REQUIRED)
+                k32.PowerSetRequest(ctypes.c_void_p(h), POWER_REQUEST_EXECUTION_REQUIRED)
+            k32.SetThreadExecutionState(ES_CONTINUOUS | ES_SYSTEM_REQUIRED)
             ctypes.windll.user32.PostMessageW(0xFFFF, 0x0112, 0xF170, 2)
         except Exception:
             pass
