@@ -149,6 +149,10 @@ class MobileServer:
                         power.wake_display()
                         srv.ctrl.logcb("power_action", action="wake")
                         return self._json({"ok": True, "action": "wake"})
+                    if act == "standby":
+                        srv.ctrl.logcb("power_action", action="standby")
+                        power.remote_standby(delay=0.5)
+                        return self._json({"ok": True, "action": "standby"})
                     if act == "lock":
                         power.lock_pc()
                         srv.ctrl.logcb("power_action", action="lock")

@@ -171,6 +171,9 @@
         <h3 data-i="mobile_title"></h3>
         <div class="sw"><div><b data-i="mobile_allow"></b><small data-i="mobile_allow_d"></small></div><button class="tg" id="tgMobile" role="switch"><i></i></button></div>
         <div class="sw"><div><b data-i="relay_allow"></b><small id="relaySub" data-i="relay_allow_d"></small></div><button class="tg" id="tgRelay" role="switch"><i></i></button></div>
+        <div class="actions" style="margin-top:8px">
+          <button class="btn ghost" id="btnStandby"><svg class="ic"><use href="#i-power"/></svg><span data-i="remote_standby"></span></button>
+        </div>
         <div class="field" style="margin-top:8px"><label data-i="relay_url"></label>
           <input id="relayUrlInput" class="inp mono" placeholder="https://framio-connect-relay.yourname.workers.dev" spellcheck="false" autocomplete="off">
         </div>
@@ -221,6 +224,7 @@
         <div class="card">
           <h3 data-i="system"></h3>
           <div class="sw"><div><b data-i="autostart"></b><small data-i="autostart_d"></small></div><button class="tg" id="tgAutostart" role="switch"><i></i></button></div>
+          <div class="sw"><div><b data-i="unattended"></b><small data-i="unattended_d"></small></div><button class="tg" id="tgUnattended" role="switch"><i></i></button></div>
           <div class="actions">
             <button class="btn ghost" id="btnInstall"><svg class="ic"><use href="#i-download"/></svg><span data-i="install_here"></span></button>
             <button class="btn ghost" id="btnFirewall"><svg class="ic"><use href="#i-shield"/></svg><span data-i="firewall"></span></button>

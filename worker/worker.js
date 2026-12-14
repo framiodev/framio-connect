@@ -192,8 +192,8 @@ const MOBILE_HTML = `<!doctype html>
           <b>Bu Bilgisayar</b><span id="badge" class="badge">--</span>
         </div>
         <div class="grid">
-          <button class="pbtn" data-a="wake"><b>Uyandır</b><small>Ekranı &amp; sistemi aç</small></button>
-          <button class="pbtn" data-a="sleep"><b>Uyut</b><small>Uyku moduna al</small></button>
+          <button class="pbtn" data-a="wake"><b>Uyandır</b><small>Ekranı anında aç</small></button>
+          <button class="pbtn" data-a="standby"><b>Uzak Bekleme</b><small>Ekranı kapat, bağlı kal</small></button>
           <button class="pbtn" data-a="lock"><b>Kilitle</b><small>Oturumu kilitle</small></button>
           <button class="pbtn d" data-a="shutdown"><b>Kapat</b><small>Bilgisayarı kapat</small></button>
         </div>

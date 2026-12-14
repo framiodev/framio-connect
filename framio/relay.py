@@ -118,6 +118,8 @@ class RelayClient:
             self.ctrl.logcb("power_action", action=act)
             if act == "wake":
                 power.wake_display()
+            elif act == "standby":
+                power.remote_standby(delay=0.5)
             elif act == "lock":
                 power.lock_pc()
             elif act == "sleep":

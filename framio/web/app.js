@@ -126,7 +126,7 @@ function render(first) {
   renderSessions(); renderNearby(); renderMobile();
   // ---- settings
   paintSeg($("#segLang"), S.lang); paintSeg($("#segTheme"), S.theme);
-  setToggle("#tgAutostart", S.autostart); setToggle("#tgAutoUpd", S.auto_update);
+  setToggle("#tgAutostart", S.autostart); setToggle("#tgUnattended", !!S.unattended); setToggle("#tgAutoUpd", S.auto_update);
   $("#btnAdmin").hidden = S.admin;
   $("#verLine").textContent = t("version") + " " + S.version;
   renderUpdate();
@@ -422,6 +422,7 @@ function wire() {
   bindToggle("#tgApproval", (v) => api("set_config", { remote_approval: v }));
   bindToggle("#tgMobile", (v) => api("mobile_toggle", v));
   bindToggle("#tgRelay", (v) => api("relay_toggle", v));
+  $("#btnStandby").addEventListener("click", () => api("remote_standby"));
   let relayTimer;
   $("#relayUrlInput").addEventListener("input", (e) => { clearTimeout(relayTimer); relayTimer = setTimeout(() => api("set_relay_url", e.target.value), 400); });
   $("#btnMPwEye").addEventListener("click", () => {
@@ -461,6 +462,7 @@ function wire() {
   bindSeg("#segLang", (v) => api("set_config", { lang: v }));
   bindSeg("#segTheme", (v) => api("set_config", { theme: v }));
   bindToggle("#tgAutostart", (v) => api("set_autostart", v));
+  bindToggle("#tgUnattended", (v) => api("unattended_toggle", v));
   bindToggle("#tgAutoUpd", (v) => api("set_config", { auto_update: v }));
   $("#btnInstall").addEventListener("click", () => api("install_here"));
   $("#btnFirewall").addEventListener("click", () => api("firewall"));

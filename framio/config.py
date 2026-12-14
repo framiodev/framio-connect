@@ -119,6 +119,27 @@ def install_here():
     return dst
 
 
+def unattended_installed():
+    """Return True if the elevated Unattended Access logon task is installed."""
+    try:
+        r = subprocess.run(
+            ["schtasks", "/Query", "/TN", f"{APP_ID}Unattended"],
+            capture_output=True, creationflags=0x08000000, timeout=3,
+        )
+        return r.returncode == 0
+    except Exception:
+        return False
+
+
+def unattended_command(enable):
+    """cmd.exe argument string (run elevated) to install/remove Unattended Access."""
+    tn = f"{APP_ID}Unattended"
+    if not enable:
+        return f'/c schtasks /Delete /TN "{tn}" /F'
+    exe = exe_path() or sys.executable
+    return f'/c schtasks /Create /TN "{tn}" /TR "\\"{exe}\\" --autostart" /SC ONLOGON /RL HIGHEST /F'
+
+
 def firewall_command(share_port, remote_port, discovery_port, mobile_port=MOBILE_PORT):
     """netsh command line (to be run elevated) that opens the ports Framio needs."""
     exe = exe_path() or "python.exe"

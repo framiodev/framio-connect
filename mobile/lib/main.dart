@@ -312,8 +312,8 @@ class _PcControlPageState extends State<PcControlPage> with SingleTickerProvider
                 crossAxisSpacing: 10,
                 childAspectRatio: 1.6,
                 children: [
-                  _PowerCard(title: 'Uyandır', sub: 'Modern Standby', icon: Icons.wb_sunny, onTap: () => _power('wake')),
-                  _PowerCard(title: 'Uyut', sub: 'Uyku modu', icon: Icons.bedtime, onTap: () => _power('sleep')),
+                  _PowerCard(title: 'Uyandır', sub: 'Ekranı anında aç', icon: Icons.wb_sunny, onTap: () => _power('wake')),
+                  _PowerCard(title: 'Uzak Bekleme', sub: 'Ekranı kapat, bağlı kal', icon: Icons.bedtime, onTap: () => _power('standby')),
                   _PowerCard(title: 'Kilitle', sub: 'Oturumu kilitle', icon: Icons.lock, onTap: () => _power('lock')),
                   _PowerCard(title: 'Kapat', sub: 'Bilgisayarı kapat', icon: Icons.power_settings_new, danger: true, onTap: () => _power('shutdown')),
                 ],

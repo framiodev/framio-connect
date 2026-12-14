@@ -104,14 +104,30 @@ class Controller:
 
     # ------------------------------------------------------------ state
     def _disc_info(self):
+        macs = power.local_macs()
         return {"id": self.cfg["device_id"], "name": self.cfg["device_name"],
                 "share_port": int(self.cfg["port"]) if self.server else None,
-                "remote_port": int(self.cfg["remote_port"]) if self.rhost else None}
+                "remote_port": int(self.cfg["remote_port"]) if self.rhost else None,
+                "mac": macs[0] if macs else ""}
 
     def peers(self):
-        return [{"id": p["id"], "name": p["name"], "ip": p["ip"],
-                 "share": bool(p.get("share_port")), "remote": bool(p.get("remote_port"))}
-                for p in self.disc.list(self.cfg["device_id"])]
+        out = []
+        changed = False
+        devs = list(self.cfg.get("wol_devices", []))
+        known = {d.get("mac") for d in devs}
+        for p in self.disc.list(self.cfg["device_id"]):
+            mac = (p.get("mac") or "").strip()
+            if mac and mac not in known:
+                devs.append({"name": p.get("name") or "PC", "mac": mac})
+                known.add(mac)
+                changed = True
+            out.append({"id": p["id"], "name": p["name"], "ip": p["ip"],
+                        "share": bool(p.get("share_port")), "remote": bool(p.get("remote_port")),
+                        "mac": mac})
+        if changed:
+            self.cfg["wol_devices"] = devs
+            config.save(self.cfg)
+        return out
 
     def status(self):
         if self.server:
@@ -141,7 +157,8 @@ class Controller:
             "peers": self.peers(), "received": self.received,
             "transfers": list(self.transfers.values())[-6:],
             "update": self.update, "auto_update": c["auto_update"],
-            "autostart": config.autostart_enabled(), "admin": is_admin(),
+            "autostart": config.autostart_enabled(), "unattended": config.unattended_installed(),
+            "admin": is_admin(),
             "frozen": bool(getattr(sys, "frozen", False)),
             "viewers": list(self.viewers.keys()),
         }
@@ -420,6 +437,21 @@ class Controller:
             return {"ok": True, "mac": norm}
         except Exception as e:
             return {"error": str(e)}
+
+    def api_remote_standby(self):
+        self.logcb("power_action", action="standby")
+        power.remote_standby(delay=0.5)
+        return True
+
+    def api_unattended_toggle(self, on):
+        try:
+            run_elevated("cmd.exe", config.unattended_command(bool(on)))
+            time.sleep(1.0)
+            self.changed()
+            return True
+        except Exception as e:
+            self.toast("err_start", "danger", msg=str(e))
+            return False
 
     def api_connect(self, partner, pw):
         partner, pw = (partner or "").strip(), (pw or "").strip()

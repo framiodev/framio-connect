@@ -102,14 +102,31 @@ def power_status():
 
 
 def wake_display():
-    """Wake the system/display from Modern Standby (S0) and keep it active briefly."""
+    """Wake the display from Remote Standby / Modern Standby and keep it active."""
     try:
         k32 = ctypes.windll.kernel32
-        k32.SetThreadExecutionState(ES_SYSTEM_REQUIRED | ES_DISPLAY_REQUIRED)
-        # Nudge input subsystem so the display turns on
-        ctypes.windll.user32.mouse_event(0x0001, 0, 0, 0, 0)
+        u32 = ctypes.windll.user32
+        k32.SetThreadExecutionState(ES_CONTINUOUS | ES_SYSTEM_REQUIRED | ES_DISPLAY_REQUIRED)
+        # Turn monitor on (WM_SYSCOMMAND = 0x0112, SC_MONITORPOWER = 0xF170, -1 = on)
+        u32.PostMessageW(0xFFFF, 0x0112, 0xF170, -1)
+        # Nudge input subsystem so the display turns on reliably
+        u32.mouse_event(0x0001, 1, 0, 0, 0)
+        u32.mouse_event(0x0001, -1, 0, 0, 0)
     except Exception:
         pass
+
+
+def remote_standby(delay=0.5):
+    """Turn off the display while keeping the PC online for instant remote wake."""
+    def _do():
+        time.sleep(delay)
+        try:
+            # Keep system awake (no sleep suspend) while turning monitor off
+            ctypes.windll.kernel32.SetThreadExecutionState(ES_CONTINUOUS | ES_SYSTEM_REQUIRED)
+            ctypes.windll.user32.PostMessageW(0xFFFF, 0x0112, 0xF170, 2)
+        except Exception:
+            pass
+    threading.Thread(target=_do, daemon=True).start()
 
 
 def keep_awake(on):
