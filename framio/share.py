@@ -167,6 +167,10 @@ class Server:
 
     # ------------------------------------------------------------ lifecycle
     def start(self):
+        try:
+            ctypes.windll.winmm.timeBeginPeriod(1)
+        except Exception:
+            pass
         self.lsock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
         self.lsock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         self.lsock.bind(("0.0.0.0", self.port))
@@ -174,6 +178,10 @@ class Server:
         self.running = True
         try:
             self.usock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+            try:
+                self.usock.setsockopt(socket.IPPROTO_IP, socket.IP_TOS, 0x10)
+            except OSError:
+                pass
             self.usock.bind(("0.0.0.0", self.port))
             threading.Thread(target=self._udp_loop, daemon=True).start()
         except OSError:
@@ -188,6 +196,10 @@ class Server:
     def stop(self):
         self.running = False
         self.active = None
+        try:
+            ctypes.windll.winmm.timeEndPeriod(1)
+        except Exception:
+            pass
         for s in (self.lsock, self.usock):
             try:
                 s.close()
