@@ -217,6 +217,9 @@ function renderNearby() {
 function renderMobile() {
   const m = S.mobile || {};
   setToggle("#tgMobile", !!m.enabled);
+  setToggle("#tgRelay", !!m.relay_enabled);
+  setVal("#relayUrlInput", m.relay_url || "");
+  $("#relaySub").textContent = m.relay_enabled ? t(m.relay_connected ? "relay_on" : "relay_wait") : t("relay_allow_d");
   setVal("#mobilePw", m.password || "");
   const urls = S.ips.map((ip) => `http://${ip}:${m.port || 24805}`);
   $("#mobileUrls").innerHTML = urls.length ? urls.map((u) => `<button class="chip" data-u="${esc(u)}">${esc(u)}</button>`).join("") : '<span class="empty-note">-</span>';
@@ -418,6 +421,9 @@ function wire() {
   bindToggle("#tgAllow", (v) => api("remote_allow", v));
   bindToggle("#tgApproval", (v) => api("set_config", { remote_approval: v }));
   bindToggle("#tgMobile", (v) => api("mobile_toggle", v));
+  bindToggle("#tgRelay", (v) => api("relay_toggle", v));
+  let relayTimer;
+  $("#relayUrlInput").addEventListener("input", (e) => { clearTimeout(relayTimer); relayTimer = setTimeout(() => api("set_relay_url", e.target.value), 400); });
   $("#btnMPwEye").addEventListener("click", () => {
     const i = $("#mobilePw"), show = i.type === "password";
     i.type = show ? "text" : "password";

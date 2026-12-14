@@ -16,6 +16,7 @@ from .discovery import Discovery
 from .dragwatch import DragWatcher
 from .mobile import MobileServer
 from .net import local_ips
+from .relay import RelayClient
 from .remote import RemoteHost, RemoteViewer
 from .share import Client, Server
 from .winapi import is_admin, run_elevated
@@ -29,7 +30,7 @@ class Controller:
         i18n.set_lang(self.cfg["lang"])
         self.subs = []
         self.lock = threading.RLock()
-        self.server = self.client = self.rhost = self.mserver = None
+        self.server = self.client = self.rhost = self.mserver = self.relay = None
         self.clients, self.sessions, self.logs, self.received = [], [], [], []
         self.active_name, self.cstate = None, "disconnected"
         self.viewers = {}
@@ -51,6 +52,8 @@ class Controller:
             self._start_remote()
         if self.cfg.get("mobile_enabled"):
             self._start_mobile()
+        if self.cfg.get("relay_enabled"):
+            self._start_relay()
         self.dw = DragWatcher(self._drag_candidates, self._overlay_show, self._overlay_hide)
         self.dw.start()
         threading.Thread(target=self._tick, daemon=True).start()
@@ -132,7 +135,9 @@ class Controller:
                        "approval": c["remote_approval"], "sessions": self.sessions},
             "mobile": {"enabled": bool(self.mserver), "port": int(c.get("mobile_port", 24805)),
                        "password": c.get("mobile_password", c["remote_password"]),
-                       "macs": power.local_macs(), "wol_devices": c.get("wol_devices", [])},
+                       "macs": power.local_macs(), "wol_devices": c.get("wol_devices", []),
+                       "relay_enabled": bool(self.relay), "relay_url": c.get("relay_url", ""),
+                       "relay_connected": bool(self.relay and self.relay.connected)},
             "peers": self.peers(), "received": self.received,
             "transfers": list(self.transfers.values())[-6:],
             "update": self.update, "auto_update": c["auto_update"],
@@ -361,6 +366,32 @@ class Controller:
         self.cfg["mobile_password"] = pw
         config.save(self.cfg)
         self.changed()
+        return True
+
+    def _start_relay(self):
+        if self.relay:
+            return
+        r = RelayClient(self)
+        r.start()
+        self.relay = r
+
+    def api_relay_toggle(self, on):
+        with self.lock:
+            self.cfg["relay_enabled"] = bool(on)
+            config.save(self.cfg)
+            if on:
+                self._start_relay()
+            elif self.relay:
+                self.relay.stop()
+                self.relay = None
+            self.changed()
+        return True
+
+    def api_set_relay_url(self, url):
+        with self.lock:
+            self.cfg["relay_url"] = (url or "").strip().rstrip("/")
+            config.save(self.cfg)
+            self.changed()
         return True
 
     def api_wol_add(self, name, mac):
@@ -596,7 +627,7 @@ class Controller:
             config.save(self.cfg)
         except Exception:
             pass
-        for o in (self.server, self.client, self.rhost, self.mserver, self.disc):
+        for o in (self.server, self.client, self.rhost, self.mserver, self.relay, self.disc):
             try:
                 o and o.stop()
             except Exception:
