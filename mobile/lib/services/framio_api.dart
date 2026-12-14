@@ -135,6 +135,47 @@ class FramioApi {
     } catch (_) {}
   }
 
+  Future<void> sendMacro(String name) async {
+    if (pc.mode == 'relay') {
+      await http.post(
+        Uri.parse('$_base/api/${pc.deviceId}/phone/cmd'),
+        headers: {'Content-Type': 'application/json', 'X-Framio-Key': pc.password},
+        body: jsonEncode({'type': 'macro', 'name': name}),
+      );
+    } else {
+      await _ensureLanToken();
+      await http.post(
+        Uri.parse('$_base/api/macro'),
+        headers: {'Content-Type': 'application/json', 'X-Mobile-Token': _lanToken!},
+        body: jsonEncode({'name': name}),
+      );
+    }
+  }
+
+  Future<void> uploadFile(String filename, Uint8List bytes) async {
+    final enc = Uri.encodeComponent(filename);
+    if (pc.mode == 'relay') {
+      final res = await http
+          .post(
+            Uri.parse('$_base/api/${pc.deviceId}/phone/file?name=$enc'),
+            headers: {'X-Framio-Key': pc.password, 'Content-Type': 'application/octet-stream'},
+            body: bytes,
+          )
+          .timeout(const Duration(seconds: 45));
+      if (res.statusCode != 200) throw Exception('Dosya gönderilemedi (${res.statusCode})');
+    } else {
+      await _ensureLanToken();
+      final res = await http
+          .post(
+            Uri.parse('$_base/api/upload?name=$enc'),
+            headers: {'X-Mobile-Token': _lanToken!, 'Content-Type': 'application/octet-stream'},
+            body: bytes,
+          )
+          .timeout(const Duration(seconds: 45));
+      if (res.statusCode != 200) throw Exception('Dosya gönderilemedi (${res.statusCode})');
+    }
+  }
+
   Future<Uint8List?> fetchRelayFrame() async {
     if (pc.mode != 'relay') return null;
     final res = await http

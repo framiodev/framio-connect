@@ -50,6 +50,7 @@ class RelayClient:
 
     def _loop(self):
         streaming = False
+        active_until = 0.0
         while self.running:
             base = self._base()
             key = self._key()
@@ -72,7 +73,7 @@ class RelayClient:
                     headers={
                         "Content-Type": "application/json",
                         "X-Framio-Key": key,
-                        "User-Agent": "FramioConnect/2.4",
+                        "User-Agent": "FramioConnect/2.6",
                     },
                     method="POST",
                 )
@@ -84,22 +85,27 @@ class RelayClient:
                     self.last_error = ""
                     self.ctrl.changed()
 
-                for cmd in data.get("commands") or []:
-                    self._handle_cmd(cmd)
+                cmds = data.get("commands") or []
+                if cmds:
+                    active_until = time.time() + 15.0
+                    for cmd in cmds:
+                        self._handle_cmd(cmd, base, key)
 
                 want_stream = bool(data.get("stream"))
                 if want_stream:
+                    active_until = time.time() + 10.0
                     if not streaming:
                         streaming = True
                         power.wake_display()
                         power.keep_awake(True)
                     self._push_frame(base, key)
-                    time.sleep(0.35)
+                    time.sleep(0.15)
                 else:
                     if streaming:
                         streaming = False
                         power.keep_awake(False)
-                    time.sleep(2.0)
+                    # Low-latency 60ms burst while user is actively controlling, 1.5s when idle
+                    time.sleep(0.06 if time.time() < active_until else 1.5)
 
             except Exception as e:
                 if self.connected or self.last_error != str(e):
@@ -109,9 +115,9 @@ class RelayClient:
                 if streaming:
                     streaming = False
                     power.keep_awake(False)
-                time.sleep(4.0)
+                time.sleep(3.0)
 
-    def _handle_cmd(self, cmd):
+    def _handle_cmd(self, cmd, base=None, key=None):
         t = cmd.get("type")
         if t == "power":
             act = cmd.get("action", "")
@@ -128,6 +134,8 @@ class RelayClient:
                 power.shutdown_pc(delay=3)
             elif act == "restart":
                 power.restart_pc(delay=3)
+        elif t == "macro":
+            power.run_macro(str(cmd.get("name", "")))
         elif t == "wol":
             mac = cmd.get("mac", "")
             try:
@@ -142,6 +150,28 @@ class RelayClient:
                     self.injector.handle(line.split())
                 except Exception:
                     pass
+        elif t == "file" and base and key:
+            self._pull_file(base, key, cmd.get("id", ""), cmd.get("name", "file.bin"))
+
+    def _pull_file(self, base, key, fid, name):
+        import os
+        try:
+            safe = os.path.basename(name or "file.bin").replace("..", "_")
+            dl_dir = os.path.join(os.path.expanduser("~"), "Downloads", "Framio")
+            os.makedirs(dl_dir, exist_ok=True)
+            req = urllib.request.Request(
+                f"{base}/pc/file/{fid}",
+                headers={"X-Framio-Key": key, "User-Agent": "FramioConnect/2.6"},
+                method="GET",
+            )
+            with urllib.request.urlopen(req, timeout=30) as resp:
+                data = resp.read()
+            dst = os.path.join(dl_dir, safe)
+            with open(dst, "wb") as f:
+                f.write(data)
+            self.ctrl.ev("files", who="Mobile", paths=[dst])
+        except Exception:
+            pass
 
     def _push_frame(self, base, key):
         try:

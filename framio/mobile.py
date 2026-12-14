@@ -113,8 +113,23 @@ class MobileServer:
 
             def do_POST(self):
                 u = urlparse(self.path)
+                q = parse_qs(u.query)
                 path = unquote(u.path)
                 n = int(self.headers.get("Content-Length") or 0)
+                if path == "/api/upload":
+                    if not self._authed(q):
+                        return self._json({"error": "unauthorized"}, 401)
+                    if n <= 0 or n > 50_000_000:
+                        return self._json({"error": "invalid size"}, 413)
+                    raw = self.rfile.read(n)
+                    fname = os.path.basename((q.get("name") or ["file.bin"])[0]).replace("..", "_")
+                    dl_dir = os.path.join(os.path.expanduser("~"), "Downloads", "Framio")
+                    os.makedirs(dl_dir, exist_ok=True)
+                    dst = os.path.join(dl_dir, fname)
+                    with open(dst, "wb") as f:
+                        f.write(raw)
+                    srv.ctrl.ev("files", who="Mobile", paths=[dst])
+                    return self._json({"ok": True, "name": fname})
                 if n > 1_000_000:
                     return self._json({"error": "payload too large"}, 413)
                 body = self.rfile.read(n) if n else b"{}"
@@ -189,6 +204,10 @@ class MobileServer:
                         except Exception:
                             pass
                     return self._json({"ok": True})
+
+                if path == "/api/macro":
+                    ok = power.run_macro(str(data.get("name", "")))
+                    return self._json({"ok": ok})
 
                 self._send(404, b"not found", "text/plain")
 

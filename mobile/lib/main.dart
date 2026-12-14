@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -263,22 +264,59 @@ class _PcControlPageState extends State<PcControlPage> with SingleTickerProvider
   late final TabController _tabs;
   String _statusText = 'Kontrol ediliyor...';
   bool _streaming = false;
+  bool _uploading = false;
   Timer? _frameTimer;
+  Timer? _moveTimer;
+  double _dx = 0, _dy = 0;
   Uint8List? _frame;
+  final _kbdCtrl = TextEditingController();
 
   @override
   void initState() {
     super.initState();
     _api = FramioApi(widget.pc);
-    _tabs = TabController(length: 2, vsync: this);
+    _tabs = TabController(length: 4, vsync: this);
     _refresh();
   }
 
   @override
   void dispose() {
     _frameTimer?.cancel();
+    _moveTimer?.cancel();
+    _kbdCtrl.dispose();
     _tabs.dispose();
     super.dispose();
+  }
+
+  void _queueMove(double dx, double dy) {
+    _dx += dx * 2.2;
+    _dy += dy * 2.2;
+    _moveTimer ??= Timer(const Duration(milliseconds: 60), () {
+      _moveTimer = null;
+      final ix = _dx.round(), iy = _dy.round();
+      _dx = 0;
+      _dy = 0;
+      if (ix != 0 || iy != 0) _api.sendInput('M $ix $iy');
+    });
+  }
+
+  Future<void> _pickAndSendFile() async {
+    final res = await FilePicker.platform.pickFiles(withData: true);
+    if (res == null || res.files.isEmpty) return;
+    final f = res.files.first;
+    if (f.bytes == null) {
+      _snack('Dosya okunamadı');
+      return;
+    }
+    setState(() => _uploading = true);
+    try {
+      await _api.uploadFile(f.name, f.bytes!);
+      _snack('Gönderildi: ${f.name} → Downloads\\Framio');
+    } catch (e) {
+      _snack('Hata: $e');
+    } finally {
+      if (mounted) setState(() => _uploading = false);
+    }
   }
 
   void _snack(String msg) {
@@ -327,7 +365,7 @@ class _PcControlPageState extends State<PcControlPage> with SingleTickerProvider
       return;
     }
     setState(() => _streaming = true);
-    _frameTimer = Timer.periodic(const Duration(milliseconds: 400), (_) async {
+    _frameTimer = Timer.periodic(const Duration(milliseconds: 180), (_) async {
       try {
         final bytes = await _api.fetchRelayFrame();
         if (bytes != null && mounted) setState(() => _frame = bytes);
@@ -349,12 +387,20 @@ class _PcControlPageState extends State<PcControlPage> with SingleTickerProvider
         actions: [IconButton(icon: const Icon(Icons.refresh), onPressed: _refresh)],
         bottom: TabBar(
           controller: _tabs,
-          tabs: const [Tab(text: 'Güç & WoL'), Tab(text: 'Uzak Masaüstü')],
+          isScrollable: true,
+          tabs: const [
+            Tab(text: 'Güç'),
+            Tab(text: 'Trackpad & Deck'),
+            Tab(text: 'Masaüstü'),
+            Tab(text: 'Dosya'),
+          ],
         ),
       ),
       body: TabBarView(
         controller: _tabs,
+        physics: const NeverScrollableScrollPhysics(),
         children: [
+          // 1. POWER & WOL
           ListView(
             padding: const EdgeInsets.all(14),
             children: [
@@ -383,6 +429,80 @@ class _PcControlPageState extends State<PcControlPage> with SingleTickerProvider
               ),
             ],
           ),
+          // 2. TRACKPAD & STREAM DECK
+          ListView(
+            padding: const EdgeInsets.all(12),
+            children: [
+              GestureDetector(
+                onPanUpdate: (d) => _queueMove(d.delta.dx, d.delta.dy),
+                onTap: () { _api.sendInput('B 1 1'); _api.sendInput('B 1 0'); },
+                onDoubleTap: () { _api.sendInput('B 1 1'); _api.sendInput('B 1 0'); _api.sendInput('B 1 1'); _api.sendInput('B 1 0'); },
+                child: Container(
+                  height: 210,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF131A2E),
+                    borderRadius: BorderRadius.circular(18),
+                    border: Border.all(color: const Color(0xFF2BE6D2).withValues(alpha: 0.3)),
+                  ),
+                  alignment: Alignment.center,
+                  child: const Text('Trackpad\nKaydır = Fare · Dokun = Sol Tık', textAlign: TextAlign.center, style: TextStyle(color: Color(0xFF8B96B3))),
+                ),
+              ),
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  Expanded(child: OutlinedButton(onPressed: () { _api.sendInput('B 1 1'); _api.sendInput('B 1 0'); }, child: const Text('Sol Tık'))),
+                  const SizedBox(width: 8),
+                  Expanded(child: OutlinedButton(onPressed: () { _api.sendInput('B 2 1'); _api.sendInput('B 2 0'); }, child: const Text('Sağ Tık'))),
+                  const SizedBox(width: 8),
+                  OutlinedButton(onPressed: () => _api.sendInput('W 120'), child: const Icon(Icons.arrow_upward, size: 18)),
+                  const SizedBox(width: 4),
+                  OutlinedButton(onPressed: () => _api.sendInput('W -120'), child: const Icon(Icons.arrow_downward, size: 18)),
+                ],
+              ),
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  Expanded(child: TextField(controller: _kbdCtrl, decoration: const InputDecoration(hintText: 'PC\'ye yaz...', isDense: true))),
+                  const SizedBox(width: 8),
+                  FilledButton(
+                    onPressed: () {
+                      final txt = _kbdCtrl.text;
+                      for (final code in txt.toUpperCase().codeUnits) {
+                        if (code >= 32 && code <= 126) {
+                          _api.sendInput('K $code 1');
+                          _api.sendInput('K $code 0');
+                        }
+                      }
+                      _kbdCtrl.clear();
+                    },
+                    child: const Text('Yaz'),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 14),
+              const Text('Stream Deck', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
+              const SizedBox(height: 8),
+              GridView.count(
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                crossAxisCount: 4,
+                mainAxisSpacing: 8,
+                crossAxisSpacing: 8,
+                children: [
+                  _DeckBtn(icon: Icons.volume_up, label: 'Ses +', onTap: () => _api.sendMacro('vol_up')),
+                  _DeckBtn(icon: Icons.volume_down, label: 'Ses -', onTap: () => _api.sendMacro('vol_down')),
+                  _DeckBtn(icon: Icons.volume_off, label: 'Sustur', onTap: () => _api.sendMacro('vol_mute')),
+                  _DeckBtn(icon: Icons.play_arrow, label: 'Oynat', onTap: () => _api.sendMacro('media_play')),
+                  _DeckBtn(icon: Icons.skip_next, label: 'Sonraki', onTap: () => _api.sendMacro('media_next')),
+                  _DeckBtn(icon: Icons.desktop_windows, label: 'Masaüstü', onTap: () => _api.sendMacro('desktop')),
+                  _DeckBtn(icon: Icons.swap_horiz, label: 'Alt+Tab', onTap: () => _api.sendMacro('alt_tab')),
+                  _DeckBtn(icon: Icons.monitor_heart, label: 'Görev Y.', onTap: () => _api.sendMacro('taskmgr')),
+                ],
+              ),
+            ],
+          ),
+          // 3. REMOTE DESKTOP WITH PINCH-TO-ZOOM
           Column(
             children: [
               Padding(
@@ -401,23 +521,79 @@ class _PcControlPageState extends State<PcControlPage> with SingleTickerProvider
                 child: Center(
                   child: _frame == null
                       ? const Text('Ekranı görmek için "Ekranı Başlat"a dokunun', style: TextStyle(color: Color(0xFF8B96B3)))
-                      : LayoutBuilder(
-                          builder: (_, c) => GestureDetector(
-                            onTapDown: (d) {
-                              final rx = (d.localPosition.dx / c.maxWidth).clamp(0.0, 1.0);
-                              final ry = (d.localPosition.dy / c.maxHeight).clamp(0.0, 1.0);
-                              _api.sendInput('A ${rx.toStringAsFixed(4)} ${ry.toStringAsFixed(4)}');
-                              _api.sendInput('B 1 1');
-                              _api.sendInput('B 1 0');
-                            },
-                            child: Image.memory(_frame!, gaplessPlayback: true, fit: BoxFit.contain),
+                      : InteractiveViewer(
+                          minScale: 1.0,
+                          maxScale: 4.0,
+                          child: LayoutBuilder(
+                            builder: (_, c) => GestureDetector(
+                              onTapDown: (d) {
+                                final rx = (d.localPosition.dx / c.maxWidth).clamp(0.0, 1.0);
+                                final ry = (d.localPosition.dy / c.maxHeight).clamp(0.0, 1.0);
+                                _api.sendInput('A ${rx.toStringAsFixed(4)} ${ry.toStringAsFixed(4)}');
+                                _api.sendInput('B 1 1');
+                                _api.sendInput('B 1 0');
+                              },
+                              child: Image.memory(_frame!, gaplessPlayback: true, fit: BoxFit.contain),
+                            ),
                           ),
                         ),
                 ),
               ),
             ],
           ),
+          // 4. FILE TRANSFER (LAN + INTERNET)
+          Center(
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(Icons.cloud_upload_outlined, size: 56, color: Color(0xFF2BE6D2)),
+                  const SizedBox(height: 12),
+                  const Text('PC\'ye Dosya Gönder', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                  const SizedBox(height: 6),
+                  const Text(
+                    'Mobil veriden bile evdeki PC\'nin Downloads\\Framio klasörüne dosya gönderebilirsiniz.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(color: Color(0xFF8B96B3)),
+                  ),
+                  const SizedBox(height: 20),
+                  FilledButton.icon(
+                    onPressed: _uploading ? null : _pickAndSendFile,
+                    icon: _uploading ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.attach_file),
+                    label: Text(_uploading ? 'Gönderiliyor...' : 'Dosya Seç ve Gönder'),
+                  ),
+                ],
+              ),
+            ),
+          ),
         ],
+      ),
+    );
+  }
+}
+
+class _DeckBtn extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+  const _DeckBtn({required this.icon, required this.label, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      margin: EdgeInsets.zero,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(14),
+        onTap: onTap,
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(icon, color: const Color(0xFF2BE6D2), size: 22),
+            const SizedBox(height: 4),
+            Text(label, style: const TextStyle(fontSize: 11), overflow: TextOverflow.ellipsis),
+          ],
+        ),
       ),
     );
   }

@@ -245,3 +245,44 @@ def restart_pc(delay=3):
         ["shutdown", "/r", "/t", str(int(delay))],
         creationflags=0x08000000,
     )
+
+
+def _tap_vk(vk, mods=()):
+    """Send a key press + release with optional modifier VKs via SendInput."""
+    u32 = ctypes.windll.user32
+    seq = []
+    for m in mods:
+        seq.append((m, 0))
+    seq.append((vk, 0))
+    seq.append((vk, 2))
+    for m in reversed(mods):
+        seq.append((m, 2))
+    arr = (_INPUT * len(seq))()
+    for i, (code, flags) in enumerate(seq):
+        arr[i].type = 1
+        arr[i].u.ki = _KEYBDINPUT(code, 0, flags, 0, 0)
+    u32.SendInput(len(seq), ctypes.byref(arr), ctypes.sizeof(_INPUT))
+
+
+def run_macro(name):
+    """Execute a built-in Stream Deck / media / system macro."""
+    macros = {
+        "vol_up": (0xAF, ()),          # VK_VOLUME_UP
+        "vol_down": (0xAE, ()),        # VK_VOLUME_DOWN
+        "vol_mute": (0xAD, ()),        # VK_VOLUME_MUTE
+        "media_play": (0xB3, ()),      # VK_MEDIA_PLAY_PAUSE
+        "media_next": (0xB0, ()),      # VK_MEDIA_NEXT_TRACK
+        "media_prev": (0xB1, ()),      # VK_MEDIA_PREV_TRACK
+        "desktop": (0x44, (0x5B,)),    # Win + D
+        "alt_tab": (0x09, (0x12,)),    # Alt + Tab
+        "taskmgr": (0x1B, (0x11, 0x10)),  # Ctrl + Shift + Esc
+        "copy": (0x43, (0x11,)),       # Ctrl + C
+        "paste": (0x56, (0x11,)),      # Ctrl + V
+        "enter": (0x0D, ()),           # Enter
+        "backspace": (0x08, ()),       # Backspace
+    }
+    if name in macros:
+        vk, mods = macros[name]
+        _tap_vk(vk, mods)
+        return True
+    return False
